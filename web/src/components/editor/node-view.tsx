@@ -3,6 +3,7 @@
 import { Handle, type NodeProps, Position } from "@xyflow/react";
 import { CircleAlert, Plus } from "lucide-react";
 
+import { TraceBadge, traceNodeClass } from "@/components/trace/node-trace";
 import type { FlowNode } from "@/lib/graph/convert";
 import { NODE_ICONS } from "@/lib/graph/node-icons";
 import { NODE_SPECS } from "@/lib/graph/nodes";
@@ -61,6 +62,9 @@ export function NodeView({ id, type, data, selected }: NodeProps<FlowNode>) {
   );
   const node = { data } as FlowNode;
   const text = summary(node, flowName);
+  const tracing = useEditor((s) => s.trace !== null);
+  const ran = useEditor((s) => s.trace?.nodes.get(id));
+  const skipped = tracing && !ran;
 
   return (
     <div
@@ -68,8 +72,11 @@ export function NodeView({ id, type, data, selected }: NodeProps<FlowNode>) {
         "relative w-52 rounded-xl border bg-card px-3 py-2.5 text-card-foreground shadow-sm",
         selected && "ring-2 ring-ring",
         problems > 0 && "border-red-600 dark:border-red-400",
+        traceNodeClass(ran, skipped),
       )}
     >
+      {ran && <TraceBadge ran={ran} />}
+      {skipped && <span className="sr-only">Not executed. </span>}
       {spec.acceptsIncoming && <Handle type="target" position={Position.Left} />}
       <div className={cn("flex items-center gap-2", spec.handles.length > 0 && "pr-7")}>
         <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />

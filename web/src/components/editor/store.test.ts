@@ -394,3 +394,22 @@ describe("publishing", () => {
     expect(state().publishedVersion).toBeNull();
   });
 });
+
+describe("trace", () => {
+  const trace = { nodes: new Map(), branches: new Set<string>() };
+
+  it("survives moving nodes but not editing the graph", () => {
+    state().setTrace(trace);
+    state().moveNodes({ start: { x: 9, y: 9 } });
+    expect(state().trace).toBe(trace);
+    state().renameNode("start", "Begin");
+    expect(state().trace).toBeNull();
+  });
+
+  it("is ignored when the graph changed since the run", () => {
+    const revision = state().revision;
+    state().renameNode("start", "Begin");
+    state().setTrace(trace, revision);
+    expect(state().trace).toBeNull();
+  });
+});

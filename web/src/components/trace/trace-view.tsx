@@ -1,9 +1,10 @@
 "use client";
 
 import { Loader2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import type { RunStep } from "@/lib/api/models";
 import { errorText } from "@/lib/call";
 import { buildTree, formatStepDuration, totalMs } from "@/lib/trace/tree";
 
@@ -32,6 +33,8 @@ export function TraceView({
   onSelectNode,
   fetchSteps,
   layout = "stacked",
+  onSteps,
+  focusNode,
 }: {
   // The id of the trace's owner: a run, or an agent message when `fetchSteps` is given.
   runId: string;
@@ -39,6 +42,10 @@ export function TraceView({
   fetchSteps?: StepsFetcher;
   // "split" lists the steps on the left and shows the chosen one's input and output beside them.
   layout?: "stacked" | "split";
+  // Called once the steps have loaded, so a canvas can show the path they took.
+  onSteps?: (steps: RunStep[]) => void;
+  // A node picked elsewhere: its step opens, unless one of its steps already is.
+  focusNode?: string | null;
 }) {
   const { state, reload } = useRunSteps(runId, fetchSteps);
   const [mode, setMode] = useState<ViewMode>("list");
@@ -48,7 +55,22 @@ export function TraceView({
   const [full, setFull] = useState<ReadonlySet<string>>(new Set());
 
   const tree = useMemo(() => buildTree(state.kind === "ready" ? state.steps : []), [state]);
-  const steps = state.kind === "ready" ? state.steps : [];
+  const steps = useMemo(() => (state.kind === "ready" ? state.steps : []), [state]);
+
+  useEffect(() => {
+    if (state.kind === "ready") onSteps?.(state.steps);
+  }, [state, onSteps]);
+
+  const [focusSeen, setFocusSeen] = useState<{ node: string | null | undefined; steps: RunStep[] }>({
+    node: undefined,
+    steps,
+  });
+  if (focusSeen.node !== focusNode || focusSeen.steps !== steps) {
+    setFocusSeen({ node: focusNode, steps });
+    const openNode = steps.find((s) => s.id === open)?.node_id;
+    const hit = focusNode ? steps.find((s) => s.kind === "node" && s.node_id === focusNode) : undefined;
+    if (hit && openNode !== focusNode) setOpen(hit.id);
+  }
 
   if (state.kind === "loading") {
     return (

@@ -1,12 +1,15 @@
 "use client";
 
 import { CircleCheck, CircleX, X } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import { TraceView } from "@/components/trace/trace-view";
+import type { RunStep } from "@/lib/api/models";
 import { errorText } from "@/lib/call";
+import { buildTrace } from "@/lib/trace/overlay";
 
 import type { RunOutcome } from "./actions";
 import { useEditor } from "./store";
@@ -50,6 +53,14 @@ function Status({ outcome }: { outcome: RunOutcome }) {
 
 export function RunPanel({ outcome, onClose }: { outcome: RunOutcome; onClose: () => void }) {
   const output = outcome.kind === "finished" ? outcome.run.output : null;
+  const focusNode = useEditor((s) => s.nodes.find((n) => n.selected)?.id ?? null);
+  const [revision] = useState(() => useEditor.getState().revision);
+
+  const showPath = useCallback(
+    (steps: RunStep[]) => useEditor.getState().setTrace(buildTrace(steps), revision),
+    [revision],
+  );
+  useEffect(() => () => useEditor.getState().setTrace(null), []);
   return (
     <section
       aria-label="Test run result"
@@ -83,6 +94,8 @@ export function RunPanel({ outcome, onClose }: { outcome: RunOutcome; onClose: (
               key={outcome.run.run_id}
               runId={outcome.run.run_id}
               onSelectNode={(id) => useEditor.getState().selectOnly(id)}
+              onSteps={showPath}
+              focusNode={focusNode}
             />
           </TabsContent>
         )}

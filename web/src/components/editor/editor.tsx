@@ -84,7 +84,13 @@ export default function Editor({ id, name, draftVersion, graph, published }: Edi
           <ReactFlowProvider>
             <Canvas />
           </ReactFlowProvider>
-          {outcome && <RunPanel outcome={outcome} onClose={() => setOutcome(null)} />}
+          {outcome && (
+            <RunPanel
+              key={outcome.kind === "finished" ? outcome.run.run_id : "rejected"}
+              outcome={outcome}
+              onClose={() => setOutcome(null)}
+            />
+          )}
         </div>
         <SettingsPanel />
       </div>
