@@ -1,0 +1,45 @@
+name: Audit
+
+on:
+  pull_request:
+    paths:
+      - api/uv.lock
+      - api/pyproject.toml
+      - web/pnpm-lock.yaml
+      - web/package.json
+      - .github/workflows/audit.yml
+  schedule:
+    - cron: "41 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: audit-${{ github.ref }}
+  cancel-in-progress: true
+
+# Kept out of CI and Release: an advisory with no fix yet must not block shipping.
+# A red run is the alert; look at it, do not silence it.
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          version: "0.11.15"
+      - name: Python vulnerabilities
+        run: |
+          uv --directory api export --frozen --no-dev --no-emit-project -o "$RUNNER_TEMP/requirements.txt"
+          uvx pip-audit -r "$RUNNER_TEMP/requirements.txt" --no-deps --disable-pip
+
+  javascript:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: web/package.json
+      - name: JavaScript vulnerabilities
+        run: pnpm --dir web audit --prod
