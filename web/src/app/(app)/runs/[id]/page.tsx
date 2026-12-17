@@ -4,13 +4,15 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { RetryButton } from "@/components/retry-button";
-import { TraceView } from "@/components/trace/trace-view";
+import { RunTrace } from "@/components/trace/run-trace";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { getRun } from "@/lib/api/client";
+import { getFlow, getRun, getVersion } from "@/lib/api/client";
 import { serverApiInit } from "@/lib/auth/session";
 import { call, errorText, isUnreachable, UNREACHABLE_MESSAGE } from "@/lib/call";
 import { formatDateTime, formatDuration } from "@/lib/format";
+import { parseDraft } from "@/lib/graph/convert";
+import type { Graph } from "@/lib/graph/types";
 
 import { FlowCell } from "../flow-cell";
 import { RunStatus } from "../run-status";
@@ -24,6 +26,24 @@ function Json({ value }: { value: unknown }) {
       {JSON.stringify(value, null, 2)}
     </pre>
   );
+}
+
+const TEST_NOTE =
+  "This was a test run, so the graph shown is the flow's current draft. It may have changed since the run.";
+
+// The graph the run used; absent when it can no longer be loaded, in which case only the steps show.
+async function loadGraph(
+  run: { flow_id: string; flow_version: number | null; flow_deleted: boolean; test: boolean },
+  init: Awaited<ReturnType<typeof serverApiInit>>,
+): Promise<{ graph: Graph | null; note: string | null }> {
+  if (run.flow_deleted) return { graph: null, note: null };
+  if (!run.test && run.flow_version !== null) {
+    const version = await call(getVersion(run.flow_id, run.flow_version, init));
+    return { graph: version.ok ? parseDraft(version.data.graph) : null, note: null };
+  }
+  const flow = await call(getFlow(run.flow_id, init));
+  const graph = flow.ok ? parseDraft(flow.data.draft) : null;
+  return { graph, note: graph ? TEST_NOTE : null };
 }
 
 export default async function RunPage({ params }: { params: Promise<{ id: string }> }) {
@@ -47,6 +67,7 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
   }
 
   const run = result.data;
+  const { graph, note } = await loadGraph(run, init);
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
@@ -90,7 +111,7 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
           <TabsTrigger value="output">Output</TabsTrigger>
         </TabsList>
         <TabsContent value="trace" className="pt-2">
-          <TraceView runId={run.run_id} />
+          <RunTrace runId={run.run_id} graph={graph} note={note} />
         </TabsContent>
         <TabsContent value="input" className="pt-2">
           <Json value={run.input} />
