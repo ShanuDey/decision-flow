@@ -40,6 +40,8 @@ import type {
   Variable,
 } from "@/lib/graph/types";
 
+import type { Trace } from "@/lib/trace/overlay";
+
 import type { PublishedInfo } from "./published";
 
 export interface Removed {
@@ -75,6 +77,9 @@ interface EditorState {
   contracts: Contracts;
   // What this server allows; the server enforces it too.
   limits: EditorLimits;
+  // The path of the last test run, shown on the canvas; any edit that changes the graph drops it.
+  trace: Trace | null;
+  setTrace: (trace: Trace | null, revision?: number) => void;
   // UI only: the top bar button and the Assign dropdown both open the variables dialog.
   variablesOpen: boolean;
   variablesSelected: number;
@@ -131,8 +136,10 @@ function altersGraph(change: NodeChange | EdgeChange): boolean {
 }
 
 // Marks the draft changed (or leaves it as is when `changed` is false).
-const touch = (s: { dirty: boolean; revision: number }, changed = true) =>
-  changed ? { dirty: true, revision: s.revision + 1 } : { dirty: s.dirty, revision: s.revision };
+const touch = (s: { dirty: boolean; revision: number }, changed = true, keepTrace = false) =>
+  changed
+    ? { dirty: true, revision: s.revision + 1, ...(keepTrace ? {} : { trace: null }) }
+    : { dirty: s.dirty, revision: s.revision };
 
 const typeOf = (nodes: FlowNode[], id: string | null | undefined) =>
   nodes.find((n) => n.id === id)?.type;
@@ -188,6 +195,10 @@ export const useEditor = create<EditorState>()((set, get) => ({
   publishedFlowsMore: false,
   contracts: {},
   limits: NO_LIMITS,
+  trace: null,
+  // A trace for a graph that has since changed (revision moved on) is not shown.
+  setTrace: (trace, revision) =>
+    set((s) => (revision !== undefined && revision !== s.revision ? {} : { trace })),
   variablesOpen: false,
   variablesSelected: 0,
   setVariablesOpen: (variablesOpen) => set({ variablesOpen }),
@@ -206,6 +217,7 @@ export const useEditor = create<EditorState>()((set, get) => ({
       revision: 0,
       savedAt: null,
       issues: [],
+      trace: null,
     }),
 
   setName: (name) => set({ name }),
@@ -228,7 +240,11 @@ export const useEditor = create<EditorState>()((set, get) => ({
         edges: allowedIds.size
           ? s.edges.filter((e) => !allowedIds.has(e.source) && !allowedIds.has(e.target))
           : s.edges,
-        ...touch(s, allowed.some(altersGraph)),
+        ...touch(
+          s,
+          allowed.some(altersGraph),
+          allowed.filter(altersGraph).every((c) => c.type === "position"),
+        ),
       };
     }),
 
@@ -377,7 +393,7 @@ export const useEditor = create<EditorState>()((set, get) => ({
   moveNodes: (positions) =>
     set((s) => ({
       nodes: s.nodes.map((n) => (positions[n.id] ? { ...n, position: positions[n.id] } : n)),
-      ...touch(s, s.nodes.some((n) => positions[n.id])),
+      ...touch(s, s.nodes.some((n) => positions[n.id]), true),
     })),
 
   renameVariable: (index, name) =>

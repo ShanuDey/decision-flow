@@ -61,6 +61,9 @@ export function NodeView({ id, type, data, selected }: NodeProps<FlowNode>) {
   );
   const node = { data } as FlowNode;
   const text = summary(node, flowName);
+  const tracing = useEditor((s) => s.trace !== null);
+  const ran = useEditor((s) => s.trace?.nodes.get(id));
+  const skipped = tracing && !ran;
 
   return (
     <div
@@ -68,8 +71,26 @@ export function NodeView({ id, type, data, selected }: NodeProps<FlowNode>) {
         "relative w-52 rounded-xl border bg-card px-3 py-2.5 text-card-foreground shadow-sm",
         selected && "ring-2 ring-ring",
         problems > 0 && "border-red-600 dark:border-red-400",
+        ran && !ran.failed && "border-emerald-600 bg-emerald-50 dark:border-emerald-400 dark:bg-emerald-950",
+        ran?.failed && "border-red-600 bg-red-50 dark:border-red-400 dark:bg-red-950",
+        skipped && "border-dashed bg-muted text-muted-foreground shadow-none",
       )}
     >
+      {ran && (
+        <span
+          className={cn(
+            "absolute -top-2.5 -left-2.5 flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-xs font-semibold text-white",
+            ran.failed ? "bg-red-700" : "bg-emerald-700",
+          )}
+          title={ran.count > 1 ? `Ran ${ran.count} times` : undefined}
+        >
+          <span className="sr-only">{ran.failed ? "Failed, step " : "Step "}</span>
+          {ran.order}
+          {ran.count > 1 && <span aria-hidden> ×{ran.count}</span>}
+          {ran.count > 1 && <span className="sr-only">, ran {ran.count} times</span>}
+        </span>
+      )}
+      {skipped && <span className="sr-only">Not executed. </span>}
       {spec.acceptsIncoming && <Handle type="target" position={Position.Left} />}
       <div className={cn("flex items-center gap-2", spec.handles.length > 0 && "pr-7")}>
         <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />

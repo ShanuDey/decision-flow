@@ -3,7 +3,9 @@
 import { Background, Panel, ReactFlow } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { useTheme } from "next-themes";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+
+import { edgeTaken } from "@/lib/trace/overlay";
 
 import { configureNode, deleteFromCanvas } from "./actions";
 import { AddNodeButton } from "./add-node-picker";
@@ -21,6 +23,19 @@ export function Canvas() {
   const onConnect = useEditor((s) => s.onConnect);
   const isValidConnection = useEditor((s) => s.isValidConnection);
   const selectOnly = useEditor((s) => s.selectOnly);
+  const trace = useEditor((s) => s.trace);
+  const shownEdges = useMemo(
+    () =>
+      trace
+        ? edges.map((e) => ({
+            ...e,
+            style: edgeTaken(e, trace)
+              ? { stroke: "var(--color-emerald-600)", strokeWidth: 3 }
+              : { strokeDasharray: "5 4", opacity: 0.5 },
+          }))
+        : edges,
+    [edges, trace],
+  );
   const { resolvedTheme } = useTheme();
   const [target, setTarget] = useState<MenuTarget | null>(null);
 
@@ -30,7 +45,7 @@ export function Canvas() {
         <ReactFlow
           colorMode={resolvedTheme === "dark" ? "dark" : "light"}
           nodes={nodes}
-          edges={edges}
+          edges={shownEdges}
           nodeTypes={nodeTypes}
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
