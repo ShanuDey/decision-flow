@@ -173,4 +173,4 @@ async def test_a_report_from_a_job_that_stopped_running_is_ignored() -> None:
 
 async def test_a_local_folder_works_too(tmp_path: Path) -> None:
     (tmp_path / "health.json").write_bytes(report())
-    assert "connection-type/github" in await HealthSource(str(tmp_path)).statuses()
+    assert "connection-type/github" in await HealthSource(str(tmp_path), now=lambda: NOW).statuses()
